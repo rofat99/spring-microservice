@@ -10,8 +10,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
-import java.time.Duration;
-import java.time.Instant;
 import java.util.UUID;
 
 @Slf4j
@@ -19,6 +17,8 @@ import java.util.UUID;
 public class LoggingFilter implements GlobalFilter, Ordered {
 
     private static final String CORRELATION_ID = "X-Correlation-Id";
+    private static final String GATEWAY_REQUEST_ID = "X-Gateway-Request-Id";
+    private static final String GATEWAY_RESPONSE_TIME = "X-Gateway-Response-Time";
     private static final String START_TIME = "startTime";
 
     @Override
@@ -31,38 +31,53 @@ public class LoggingFilter implements GlobalFilter, Ordered {
                 ? UUID.randomUUID().toString() 
                 : existingCorrelationId;
         
-        // Add correlation ID to request headers
-        ServerHttpRequest modifiedRequest = exchange.getRequest().mutate()
-                .header(CORRELATION_ID, correlationId)
-                .build();
+        // Generate gateway request ID
+        final String gatewayRequestId = UUID.randomUUID().toString();
         
         // Store start time
-        exchange.getAttributes().put(START_TIME, Instant.now());
+        final long startTime = System.currentTimeMillis();
+        exchange.getAttributes().put(START_TIME, startTime);
+        
+        // Add headers to request
+        ServerHttpRequest modifiedRequest = exchange.getRequest().mutate()
+                .header(CORRELATION_ID, correlationId)
+                .header(GATEWAY_REQUEST_ID, gatewayRequestId)
+                .build();
         
         // Log incoming request
-        log.info("Incoming request: {} {} from {} | Correlation ID: {}", 
+        log.info("Incoming request: {} {} from {} | Correlation ID: {} | Gateway Request ID: {}", 
                 request.getMethod(), 
                 request.getURI().getPath(),
                 request.getRemoteAddress(),
-                correlationId);
+                correlationId,
+                gatewayRequestId);
         
         return chain.filter(exchange.mutate().request(modifiedRequest).build())
                 .then(Mono.fromRunnable(() -> {
                     ServerHttpResponse response = exchange.getResponse();
-                    Instant startTime = exchange.getAttribute(START_TIME);
+                    Long startTimeAttr = exchange.getAttribute(START_TIME);
                     
-                    if (startTime != null) {
-                        Duration duration = Duration.between(startTime, Instant.now());
+                    if (startTimeAttr != null) {
+                        long duration = System.currentTimeMillis() - startTimeAttr;
                         log.info("Outgoing response: {} {} | Status: {} | Duration: {}ms | Correlation ID: {}", 
                                 request.getMethod(),
                                 request.getURI().getPath(),
                                 response.getStatusCode(),
-                                duration.toMillis(),
+                                duration,
                                 correlationId);
+                        
+                        // Add response headers if not committed and headers are mutable
+                        try {
+                            if (!response.isCommitted()) {
+                                response.getHeaders().add(GATEWAY_RESPONSE_TIME, String.valueOf(duration));
+                                response.getHeaders().add(CORRELATION_ID, correlationId);
+                                response.getHeaders().add(GATEWAY_REQUEST_ID, gatewayRequestId);
+                            }
+                        } catch (UnsupportedOperationException e) {
+                            // Headers are read-only, skip adding headers
+                            log.debug("Could not add response headers: {}", e.getMessage());
+                        }
                     }
-                    
-                    // Add correlation ID to response headers
-                    response.getHeaders().add(CORRELATION_ID, correlationId);
                 }));
     }
 

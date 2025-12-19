@@ -2,12 +2,14 @@ package com.micro.customerservice;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.cloud.client.discovery.EnableDiscoveryClient;
 
 @SpringBootApplication
-public class CustomerserviceApplication {
+@EnableDiscoveryClient
+public class CustomerServiceApplication {
 
     public static void main(String[] args) {
-        SpringApplication.run(CustomerserviceApplication.class, args);
+        SpringApplication.run(CustomerServiceApplication.class, args);
     }
 
 }

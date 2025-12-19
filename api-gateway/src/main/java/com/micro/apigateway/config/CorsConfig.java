@@ -15,12 +15,15 @@ public class CorsConfig {
     @Bean
     public CorsWebFilter corsWebFilter() {
         CorsConfiguration corsConfig = new CorsConfiguration();
-        corsConfig.setAllowedOrigins(List.of("*")); // In production, specify exact origins
+        // Use allowedOriginPatterns instead of allowedOrigins when allowCredentials is true
+        // In production, specify exact origins like: List.of("https://yourdomain.com", "https://www.yourdomain.com")
+        corsConfig.setAllowedOriginPatterns(List.of("*"));
         corsConfig.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"));
         corsConfig.setAllowedHeaders(List.of("*"));
         corsConfig.setAllowCredentials(true);
         corsConfig.setMaxAge(3600L);
         corsConfig.addExposedHeader("X-Correlation-Id");
+        corsConfig.addExposedHeader("X-Gateway-Request-Id");
         corsConfig.addExposedHeader("X-Gateway-Response-Time");
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();

@@ -37,7 +37,6 @@ spring:
                   maxBackoff: 500ms
                   factor: 2
                   basedOnPreviousValue: false
-            - StripPrefix=1
           
         # Order Service Routes (Requires JWT - handled by global filter)
         - id: order-service
@@ -65,22 +64,15 @@ spring:
                   maxBackoff: 500ms
                   factor: 2
                   basedOnPreviousValue: false
-            - StripPrefix=1
       
       default-filters:
-        - name: AddRequestHeader
-          args:
-            headerName: X-Gateway-Request-Id
-            value: "#{T(java.util.UUID).randomUUID().toString()}"
-        - name: AddResponseHeader
-          args:
-            headerName: X-Gateway-Response-Time
-            value: "#{T(System).currentTimeMillis()}"
+        # Headers are added by LoggingFilter
       
       globalcors:
         cors-configurations:
           '[/**]':
-            allowedOrigins: "*"
+            allowedOriginPatterns:
+              - "*"
             allowedMethods:
               - GET
               - POST
@@ -112,7 +104,8 @@ eureka:
     fetch-registry: true
     register-with-eureka: true
   instance:
-    prefer-ip-address: true
+    hostname: localhost
+    prefer-ip-address: false
     lease-renewal-interval-in-seconds: 30
     lease-expiration-duration-in-seconds: 90
 
@@ -162,6 +155,8 @@ management:
   endpoint:
     health:
       show-details: always
+    prometheus:
+      enabled: true
   metrics:
     export:
       prometheus:
